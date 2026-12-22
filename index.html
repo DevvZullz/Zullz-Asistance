@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zullz Asistance - AI Chat</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Marked.js for Markdown Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f6fb;
+            background-image: 
+                radial-gradient(at 15% 20%, rgba(129, 140, 248, 0.14) 0px, transparent 50%),
+                radial-gradient(at 85% 30%, rgba(96, 165, 250, 0.14) 0px, transparent 50%),
+                radial-gradient(at 50% 80%, rgba(167, 139, 250, 0.12) 0px, transparent 50%);
+            background-attachment: fixed;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Message Bubble Styling */
+        .bubble-ai {
+            border-radius: 4px 20px 20px 20px;
+            box-shadow: 0 4px 15px -3px rgba(15, 23, 42, 0.05), 0 2px 6px -2px rgba(15, 23, 42, 0.03);
+        }
+        .bubble-user {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            border-radius: 20px 4px 20px 20px;
+            box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.35);
+        }
+        /* Markdown Prose Styles inside AI Bubble */
+        .markdown-body p {
+            margin-bottom: 0.65rem;
+            line-height: 1.55;
+        }
+        .markdown-body p:last-child {
+            margin-bottom: 0;
+        }
+        .markdown-body ul, .markdown-body ol {
+            margin-left: 1.25rem;
+            margin-bottom: 0.65rem;
+            list-style-type: disc;
+        }
+        .markdown-body ol {
+            list-style-type: decimal;
+        }
+        .markdown-body li {
+            margin-bottom: 0.3rem;
+        }
+        .markdown-body strong {
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 0.75rem;
+            margin-bottom: 0.4rem;
+        }
+        .markdown-body pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            margin: 0.6rem 0;
+            font-size: 0.82rem;
+        }
+        .markdown-body code {
+            background: #f1f5f9;
+            color: #4f46e5;
+            padding: 0.1rem 0.35rem;
+            border-radius: 0.3rem;
+            font-size: 0.85em;
+        }
+        .markdown-body pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+        }
+        /* Typing Indicator Animation */
+        .typing-dot {
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        /* Hide scrollbar for suggestion chips */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col text-slate-800 antialiased">
+
+    <!-- Toast Notification Container (No alerts!) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- MAIN APP CONTAINER                         -->
+    <!-- ========================================== -->
+    <div class="relative flex h-full w-full max-w-5xl mx-auto md:my-3 md:h-[calc(100vh-1.5rem)] md:rounded-3xl bg-white/75 backdrop-blur-xl shadow-2xl border border-white/80 overflow-hidden">
+
+        <!-- ========================================== -->
+        <!-- AUTHENTICATION OVERLAY (Login / Register)  -->
+        <!-- ========================================== -->
+        <div id="auth-screen" class="absolute inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-7 sm:p-8">
+                <div class="flex flex-col items-center text-center mb-6">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 via-purple-600 to-blue-500 p-[3px] shadow-lg mb-3 flex items-center justify-center">
+                        <img id="auth-logo-preview" src="https://placehold.co/100x100/6366f1/ffffff?text=Z" alt="Zullz Asistance Logo" class="w-full h-full object-cover rounded-full bg-white">
+                    </div>
+                    <h1 class="text-2xl font-bold text-slate-900">Zullz Asistance</h1>
+                    <p class="text-sm text-slate-500 mt-1">Masuk ke akun Anda untuk menyimpan riwayat chat</p>
+                </div>
+
+                <!-- Tab Switcher -->
+                <div class="flex bg-slate-100 p-1 rounded-2xl mb-5">
+                    <button id="tab-login" class="flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-sm transition-all">Masuk</button>
+                    <button id="tab-register" class="flex-1 py-2 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition-all">Daftar Akun</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="form-login" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Username / Email</label>
+                        <input type="text" id="login-username" required placeholder="Contoh: zullz" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Password</label>
+                        <input type="password" id="login-password" required placeholder="Masukkan password" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+                    </div>
+                    <button type="submit" id="btn-login-submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-semibold text-sm shadow-lg shadow-indigo-200 transition-all active:scale-[0.98]">
+                        Masuk ke Zullz Asistance
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="form-register" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Nama Lengkap</label>
+                        <input type="text" id="reg-fullname" required placeholder="Nama Anda" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Username / Email</label>
+                        <input type="text" id="reg-username" required placeholder="Buat username unik" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Password</label>
+                        <input type="password" id="reg-password" required placeholder="Minimal 4 karakter" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+                    </div>
+                    <button type="submit" id="btn-reg-submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold text-sm shadow-lg shadow-indigo-200 transition-all active:scale-[0.98]">
+                        Buat Akun Baru
+                    </button>
+                </form>
+
+                <p class="text-[11px] text-center text-slate-400 mt-5">
+                    Data akun & riwayat chat tersimpan aman di database per akun.
+                </p>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SIDEBAR (Chat History per Account)         -->
+        <!-- ========================================== -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-72 bg-white/95 backdrop-blur-xl border-r border-slate-200/80 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col">
+            <!-- Sidebar Header -->
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-500 p-[2px] flex-shrink-0">
+                        <img id="sidebar-logo-preview" src="https://placehold.co/100x100/6366f1/ffffff?text=Z" alt="Logo" class="w-full h-full object-cover rounded-full bg-white">
+                    </div>
+                    <span class="font-bold text-slate-800 text-sm tracking-tight">Riwayat Chat</span>
+                </div>
+                <button id="btn-close-sidebar" class="md:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- New Chat Button -->
+            <div class="p-3">
+                <button id="btn-new-chat" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm transition-all active:scale-[0.98]">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>Obrolan Baru</span>
+                </button>
+            </div>
+
+            <!-- Conversation List -->
+            <div id="chat-history-list" class="flex-1 overflow-y-auto px-3 pb-3 space-y-1.5">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Current User Info Footer -->
+            <div class="p-3 border-t border-slate-100 bg-slate-50/70">
+                <div class="flex items-center justify-between gap-2 p-2 rounded-2xl bg-white border border-slate-100 shadow-sm">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div id="user-avatar-initial" class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-white font-bold text-sm flex items-center justify-center flex-shrink-0">
+                            U
+                        </div>
+                        <div class="min-w-0">
+                            <p id="display-user-name" class="text-xs font-bold text-slate-800 truncate">User</p>
+                            <p id="display-user-handle" class="text-[11px] text-slate-400 truncate">@username</p>
+                        </div>
+                    </div>
+                    <button id="btn-logout" title="Keluar" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                        <i class="fa-solid fa-right-from-bracket text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Sidebar Mobile Overlay -->
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-30 hidden md:hidden"></div>
+
+        <!-- ========================================== -->
+        <!-- MAIN CHAT AREA                             -->
+        <!-- ========================================== -->
+        <main class="flex-1 flex flex-col h-full w-full relative overflow-hidden">
+
+            <!-- Top Header Bar (Matches Reference Image) -->
+            <header class="h-16 px-4 flex items-center justify-between bg-white/85 backdrop-blur-md border-b border-slate-100 z-20 flex-shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Back / Sidebar Toggle Button -->
+                    <button id="btn-open-sidebar" class="p-2.5 -ml-1 rounded-full hover:bg-slate-100 text-slate-700 transition-colors active:scale-95" title="Riwayat Chat">
+                        <i class="fa-solid fa-arrow-left text-base"></i>
+                    </button>
+
+                    <!-- AI Avatar with Online Status Dot -->
+                    <div class="relative flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 via-purple-500 to-blue-400 p-[2px] shadow-md">
+                            <img id="header-logo-preview" src="https://placehold.co/100x100/6366f1/ffffff?text=Z" alt="Zullz Asistance" class="w-full h-full object-cover rounded-full bg-white">
+                        </div>
+                        <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full"></span>
+                    </div>
+
+                    <!-- Assistant Name & Status -->
+                    <div class="min-w-0">
+                        <h2 id="assistant-title" class="font-bold text-slate-900 text-base leading-tight truncate">Zullz Asistance</h2>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span class="text-xs font-medium text-slate-500">Online</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Action Buttons: Titik Tiga untuk Riwayat Chat & Obrolan Baru -->
+                <div class="flex items-center gap-1">
+                    <button id="btn-menu-history" class="p-2.5 rounded-full hover:bg-slate-100 text-slate-600 transition-colors active:scale-95" title="Riwayat Chat & Obrolan Baru">
+                        <i class="fa-solid fa-ellipsis-vertical text-base w-4"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Messages Scroll Container -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
+                <!-- Date Badge -->
+                <div class="flex justify-center">
+                    <span class="text-[11px] font-medium text-slate-400 bg-white/80 px-3 py-1 rounded-full shadow-sm border border-slate-100">Hari ini</span>
+                </div>
+
+                <!-- Messages will be injected here -->
+            </div>
+
+            <!-- Bottom Input & Quick Suggestions Area -->
+            <div class="px-3 sm:px-5 pt-2 pb-3 bg-gradient-to-t from-white via-white/95 to-transparent flex-shrink-0 z-20">
+                <!-- Quick Prompt Chips (Matches Reference Image) -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5">
+                    <button class="quick-chip flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-sm text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all active:scale-95" data-prompt="Buatkan email profesional untuk melamar pekerjaan">
+                        <i class="fa-regular fa-lightbulb text-indigo-500"></i>
+                        <span>Tulis email</span>
+                    </button>
+                    <button class="quick-chip flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-sm text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all active:scale-95" data-prompt="Jelaskan fisika kuantum dengan bahasa yang sangat sederhana">
+                        <i class="fa-regular fa-file-lines text-purple-500"></i>
+                        <span>Jelaskan fisika kuantum</span>
+                    </button>
+                    <button class="quick-chip flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-sm text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all active:scale-95" data-prompt="Buatkan jadwal produktif untuk 1 minggu ke depan">
+                        <i class="fa-regular fa-calendar text-blue-500"></i>
+                        <span>Rencanakan minggu</span>
+                    </button>
+                    <button class="quick-chip flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-sm text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all active:scale-95" data-prompt="Berikan saya 5 ide bisnis kreatif untuk pemula">
+                        <i class="fa-solid fa-wand-magic-sparkles text-indigo-500"></i>
+                        <span>Beri saya ide</span>
+                    </button>
+                </div>
+
+                <!-- Message Input Pill -->
+                <form id="chat-form" class="flex items-center gap-2 bg-white rounded-full border border-slate-200/90 shadow-lg shadow-slate-200/50 p-1.5 pl-2 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 transition-all">
+                    <!-- Attachment / New Chat (+) Button -->
+                    <button type="button" id="btn-plus-action" title="Obrolan Baru" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center flex-shrink-0 transition-colors active:scale-95">
+                        <i class="fa-solid fa-plus text-sm"></i>
+                    </button>
+
+                    <!-- Input Field -->
+                    <input type="text" id="message-input" autocomplete="off" placeholder="Pesan untuk Zullz Asistance..." class="flex-1 bg-transparent border-none outline-none text-sm text-slate-800 placeholder-slate-400 px-2 py-2">
+
+                    <!-- Voice / Mic Button (Decorative or Speech Recognition) -->
+                    <button type="button" id="btn-mic" title="Bicara" class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 transition-colors">
+                        <i class="fa-solid fa-microphone text-sm"></i>
+                    </button>
+
+                    <!-- Send Button -->
+                    <button type="submit" id="btn-send" class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-500 hover:from-indigo-700 hover:to-blue-600 text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-200 transition-all active:scale-95 disabled:opacity-50">
+                        <i class="fa-solid fa-arrow-up text-sm"></i>
+                    </button>
+                </form>
+
+                <!-- Disclaimer -->
+                <p class="text-[11px] text-center text-slate-400 mt-2">
+                    Zullz Asistance dapat membuat kesalahan. Periksa informasi penting.
+                </p>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- APPLICATION LOGIC (Supabase + Gemini API)  -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+        // ==========================================
+        // KONFIGURASI UTAMA (ATUR DI SINI)
+        // ==========================================
+        const APP_CONFIG = {
+            // 1. Ganti dengan URL logo Zullz Asistance Anda
+            LOGO_URL: "https://placehold.co/100x100/6366f1/ffffff?text=Z",
+
+            // 2. Masukkan API Key Gemini Anda di sini
+            GEMINI_API_KEY: "AQ.Ab8RN6LGkNz6pMBNeyKczjV3PlNyMyUU_KrxH1akK7YjA7ZFhQ",
+
+            // 3. Masukkan Project URL & Anon Key Supabase Anda di sini
+            SUPABASE_URL: "https://rztqwstkhmboafnbrhic.supabase.co",
+            SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ6dHF3c3RraG1ib2FmbmJyaGljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTA1NTYsImV4cCI6MjExMzUyNjU1Nn0.Hsi7q80_7gS1uwo4lwKTyCjRo4j_qkHf1SKKUZfhZE8"
+        };
+
+        // Global State
+        let supabase = null;
+        let supabaseReady = false;
+
+        // Current Account State
+        let currentUser = null; // { username, fullName, passwordHash }
+        let userConversations = []; // Array of { id, title, updatedAt, messages: [] }
+        let activeChatId = null;
+
+        // App Settings from Code Config
+        let appSettings = {
+            logoUrl: APP_CONFIG.LOGO_URL,
+            apiKey: APP_CONFIG.GEMINI_API_KEY
+        };
+
+        // Fallback In-Memory Database jika Supabase belum diisi di APP_CONFIG
+        const memoryDB = {
+            users: new Map(),
+            chats: new Map() // key: username, value: array of conversations
+        };
+
+        // DOM Elements
+        const els = {
+            authScreen: document.getElementById('auth-screen'),
+            tabLogin: document.getElementById('tab-login'),
+            tabRegister: document.getElementById('tab-register'),
+            formLogin: document.getElementById('form-login'),
+            formRegister: document.getElementById('form-register'),
+            sidebar: document.getElementById('sidebar'),
+            sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+            chatHistoryList: document.getElementById('chat-history-list'),
+            chatMessages: document.getElementById('chat-messages'),
+            chatForm: document.getElementById('chat-form'),
+            messageInput: document.getElementById('message-input'),
+            btnSend: document.getElementById('btn-send'),
+            displayUserName: document.getElementById('display-user-name'),
+            displayUserHandle: document.getElementById('display-user-handle'),
+            userAvatarInitial: document.getElementById('user-avatar-initial'),
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        // Utility: Show Toast Message
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-[-10px] opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i><span>${message}</span>`;
+            els.toastContainer.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-[-10px]', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Utility: Hash Password (simple SHA-256)
+        async function hashPassword(str) {
+            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Utility: Format Time (e.g., 10:25 AM)
+        function formatTime(dateObj = new Date()) {
+            return dateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Apply Logo to all image elements
+        function applyLogo(url) {
+            const safeUrl = url && url.trim() ? url.trim() : "https://placehold.co/100x100/6366f1/ffffff?text=Z";
+            appSettings.logoUrl = safeUrl;
+            ['auth-logo-preview', 'sidebar-logo-preview', 'header-logo-preview'].forEach(id => {
+                const img = document.getElementById(id);
+                if (img) {
+                    img.src = safeUrl;
+                    img.onerror = () => { img.src = "https://placehold.co/100x100/6366f1/ffffff?text=Z"; };
+                }
+            });
+            // Update existing AI avatars in chat
+            document.querySelectorAll('.ai-avatar-img').forEach(img => {
+                img.src = safeUrl;
+            });
+        }
+
+        // Initialize Supabase Database
+        async function initDatabase() {
+            applyLogo(APP_CONFIG.LOGO_URL);
+            try {
+                if (
+                    APP_CONFIG.SUPABASE_URL &&
+                    !APP_CONFIG.SUPABASE_URL.includes("PROJECT_ID_ANDA") &&
+                    APP_CONFIG.SUPABASE_ANON_KEY &&
+                    !APP_CONFIG.SUPABASE_ANON_KEY.includes("ANON_KEY_ANDA")
+                ) {
+                    supabase = createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+                    supabaseReady = true;
+                } else {
+                    console.warn("Supabase belum dikonfigurasi di APP_CONFIG. Menggunakan penyimpanan sementara di memori.");
+                    supabaseReady = false;
+                }
+            } catch (err) {
+                console.warn("Gagal menginisialisasi Supabase:", err);
+                supabaseReady = false;
+            }
+        }
+
+        // ==========================================
+        // AUTHENTICATION HANDLERS
+        // ==========================================
+        els.tabLogin.addEventListener('click', () => {
+            els.tabLogin.className = "flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-sm transition-all";
+            els.tabRegister.className = "flex-1 py-2 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition-all";
+            els.formLogin.classList.remove('hidden');
+            els.formRegister.classList.add('hidden');
+        });
+
+        els.tabRegister.addEventListener('click', () => {
+            els.tabRegister.className = "flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-sm transition-all";
+            els.tabLogin.className = "flex-1 py-2 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition-all";
+            els.formRegister.classList.remove('hidden');
+            els.formLogin.classList.add('hidden');
+        });
+
+        // Register Account
+        els.formRegister.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = document.getElementById('reg-fullname').value.trim();
+            const username = document.getElementById('reg-username').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+            const password = document.getElementById('reg-password').value;
+
+            if (!username || password.length < 4) {
+                showToast("Username tidak valid atau password minimal 4 karakter", "error");
+                return;
+            }
+
+            const btn = document.getElementById('btn-reg-submit');
+            btn.disabled = true;
+            btn.textContent = "Membuat akun...";
+
+            try {
+                const passwordHash = await hashPassword(password);
+                if (supabaseReady) {
+                    const { data: existing } = await supabase
+                        .from('zullz_users')
+                        .select('username')
+                        .eq('username', username)
+                        .maybeSingle();
+
+                    if (existing) {
+                        showToast("Username sudah terdaftar, silakan masuk.", "error");
+                        btn.disabled = false;
+                        btn.textContent = "Buat Akun Baru";
+                        return;
+                    }
+
+                    const { error } = await supabase.from('zullz_users').insert([{
+                        username,
+                        full_name: fullName,
+                        password_hash: passwordHash,
+                        created_at: Date.now()
+                    }]);
+                    if (error) throw error;
+                } else {
+                    if (memoryDB.users.has(username)) {
+                        showToast("Username sudah terdaftar.", "error");
+                        btn.disabled = false;
+                        btn.textContent = "Buat Akun Baru";
+                        return;
+                    }
+                    memoryDB.users.set(username, { username, fullName, passwordHash });
+                }
+
+                showToast("Akun berhasil dibuat! Selamat datang.", "success");
+                loginSuccess({ username, fullName });
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal membuat akun: " + (err.message || "Error"), "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Buat Akun Baru";
+            }
+        });
+
+        // Login Account
+        els.formLogin.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+
+            const btn = document.getElementById('btn-login-submit');
+            btn.disabled = true;
+            btn.textContent = "Memeriksa akun...";
+
+            try {
+                const passwordHash = await hashPassword(password);
+                let userData = null;
+
+                if (supabaseReady) {
+                    const { data, error } = await supabase
+                        .from('zullz_users')
+                        .select('*')
+                        .eq('username', username)
+                        .maybeSingle();
+                    if (error) throw error;
+                    if (data) {
+                        userData = {
+                            username: data.username,
+                            fullName: data.full_name,
+                            passwordHash: data.password_hash
+                        };
+                    }
+                } else {
+                    userData = memoryDB.users.get(username) || null;
+                }
+
+                if (!userData || userData.passwordHash !== passwordHash) {
+                    showToast("Username atau password salah!", "error");
+                    btn.disabled = false;
+                    btn.textContent = "Masuk ke Zullz Asistance";
+                    return;
+                }
+
+                showToast(`Selamat datang kembali, ${userData.fullName}!`, "success");
+                loginSuccess(userData);
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal masuk ke akun.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Masuk ke Zullz Asistance";
+            }
+        });
+
+        function loginSuccess(userData) {
+            currentUser = userData;
+            els.displayUserName.textContent = userData.fullName || userData.username;
+            els.displayUserHandle.textContent = `@${userData.username}`;
+            els.userAvatarInitial.textContent = (userData.fullName || userData.username).charAt(0).toUpperCase();
+
+            els.authScreen.classList.add('hidden');
+            loadUserChats(userData.username);
+        }
+
+        // Logout
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            currentUser = null;
+            userConversations = [];
+            activeChatId = null;
+            els.authScreen.classList.remove('hidden');
+            els.formLogin.reset();
+            els.formRegister.reset();
+            showToast("Anda telah keluar dari akun.", "info");
+        });
+
+        // ==========================================
+        // DATABASE: CHAT HISTORY PER ACCOUNT (SUPABASE)
+        // ==========================================
+        async function loadUserChats(username) {
+            if (supabaseReady) {
+                try {
+                    const { data, error } = await supabase
+                        .from('zullz_chats')
+                        .select('*')
+                        .eq('username', username)
+                        .order('updated_at', { ascending: false });
+
+                    if (error) throw error;
+                    userConversations = (data || []).map(row => ({
+                        id: row.id,
+                        title: row.title,
+                        updatedAt: row.updated_at,
+                        messages: row.messages || []
+                    }));
+                } catch (err) {
+                    console.error("Error loading chats from Supabase:", err);
+                    userConversations = [];
+                }
+            } else {
+                userConversations = memoryDB.chats.get(username) || [];
+            }
+
+            renderSidebarHistory();
+            if (userConversations.length === 0) {
+                createNewChat(false);
+            } else {
+                selectChat(userConversations[0].id);
+            }
+        }
+
+        async function saveConversation(chatObj) {
+            if (!currentUser) return;
+            if (supabaseReady) {
+                const { error } = await supabase.from('zullz_chats').upsert({
+                    id: chatObj.id,
+                    username: currentUser.username,
+                    title: chatObj.title,
+                    messages: chatObj.messages,
+                    updated_at: chatObj.updatedAt
+                });
+                if (error) console.error("Gagal menyimpan chat ke Supabase:", error);
+            } else {
+                const list = memoryDB.chats.get(currentUser.username) || [];
+                const idx = list.findIndex(c => c.id === chatObj.id);
+                if (idx >= 0) list[idx] = chatObj;
+                else list.unshift(chatObj);
+                memoryDB.chats.set(currentUser.username, list);
+                userConversations = list;
+            }
+            renderSidebarHistory();
+        }
+
+        async function deleteConversation(chatId, e) {
+            if (e) e.stopPropagation();
+            if (!currentUser) return;
+            try {
+                if (supabaseReady) {
+                    const { error } = await supabase
+                        .from('zullz_chats')
+                        .delete()
+                        .eq('id', chatId)
+                        .eq('username', currentUser.username);
+                    if (error) throw error;
+                }
+                userConversations = userConversations.filter(c => c.id !== chatId);
+                if (!supabaseReady) {
+                    memoryDB.chats.set(currentUser.username, userConversations);
+                }
+                renderSidebarHistory();
+
+                if (activeChatId === chatId) {
+                    activeChatId = null;
+                    if (userConversations.length > 0) {
+                        selectChat(userConversations[0].id);
+                    } else {
+                        createNewChat(false);
+                    }
+                }
+                showToast("Riwayat chat dihapus", "info");
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal menghapus chat", "error");
+            }
+        }
+
+        function createNewChat(saveImmediately = true) {
+            const newId = 'chat_' + Date.now();
+            const newChat = {
+                id: newId,
+                title: 'Obrolan Baru',
+                updatedAt: Date.now(),
+                messages: [
+                    {
+                        role: 'ai',
+                        text: `Halo! Saya **Zullz Asistance**, asisten AI Anda. 👋\n\nAda yang bisa saya bantu hari ini? Saya bisa menjawab pertanyaan, menulis, mencari ide, merangkum teks, dan banyak lagi.`,
+                        time: formatTime()
+                    }
+                ]
+            };
+            userConversations.unshift(newChat);
+            renderSidebarHistory();
+            activeChatId = newId;
+            renderActiveChatMessages();
+            if (saveImmediately) saveConversation(newChat);
+            closeSidebarMobile();
+            return newChat;
+        }
+
+        function selectChat(chatId) {
+            activeChatId = chatId;
+            renderSidebarHistory();
+            renderActiveChatMessages();
+            closeSidebarMobile();
+        }
+
+        // ==========================================
+        // RENDERING UI
+        // ==========================================
+        function renderSidebarHistory() {
+            els.chatHistoryList.innerHTML = '';
+            if (userConversations.length === 0) {
+                els.chatHistoryList.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada riwayat chat.</p>`;
+                return;
+            }
+            userConversations.forEach(chat => {
+                const isActive = chat.id === activeChatId;
+                const item = document.createElement('div');
+                item.className = `group flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl cursor-pointer transition-all ${isActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'hover:bg-slate-100 text-slate-700'}`;
+                item.onclick = () => selectChat(chat.id);
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i class="fa-regular fa-message text-xs ${isActive ? 'text-indigo-200' : 'text-slate-400'}"></i>
+                        <span class="text-xs font-medium truncate">${chat.title || 'Obrolan Baru'}</span>
+                    </div>
+                    <button class="delete-chat-btn p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity ${isActive ? 'hover:bg-indigo-500 text-white' : 'hover:bg-rose-100 text-rose-500'}" title="Hapus">
+                        <i class="fa-regular fa-trash-can text-[11px]"></i>
+                    </button>
+                `;
+                item.querySelector('.delete-chat-btn').addEventListener('click', (e) => deleteConversation(chat.id, e));
+                els.chatHistoryList.appendChild(item);
+            });
+        }
+
+        function renderActiveChatMessages() {
+            const chat = userConversations.find(c => c.id === activeChatId);
+            els.chatMessages.innerHTML = `
+                <div class="flex justify-center mb-2">
+                    <span class="text-[11px] font-medium text-slate-400 bg-white/80 px-3 py-1 rounded-full shadow-sm border border-slate-100">Hari ini</span>
+                </div>
+            `;
+            if (!chat || !chat.messages) return;
+
+            chat.messages.forEach(msg => {
+                appendMessageElement(msg.role, msg.text, msg.time, false);
+            });
+            scrollToBottom();
+        }
+
+        function appendMessageElement(role, text, timeStr, animate = true) {
+            const wrapper = document.createElement('div');
+            if (role === 'user') {
+                wrapper.className = `flex flex-col items-end ${animate ? 'animate-[fadeIn_0.25s_ease-out]' : ''}`;
+                wrapper.innerHTML = `
+                    <div class="bubble-user text-white px-4 py-3 max-w-[82%] sm:max-w-[70%] text-sm leading-relaxed break-words">
+                        ${escapeHtml(text)}
+                    </div>
+                    <div class="flex items-center gap-1 mt-1 mr-1 text-[11px] text-slate-400">
+                        <span>${timeStr}</span>
+                        <i class="fa-solid fa-check-double text-indigo-500 text-[10px]"></i>
+                    </div>
+                `;
+            } else {
+                const parsedHtml = marked.parse(text);
+                wrapper.className = `flex items-start gap-2.5 sm:gap-3 ${animate ? 'animate-[fadeIn_0.25s_ease-out]' : ''}`;
+                wrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 via-purple-500 to-blue-400 p-[2px] shadow-sm flex-shrink-0 mt-0.5">
+                        <img src="${appSettings.logoUrl}" alt="AI" class="ai-avatar-img w-full h-full object-cover rounded-full bg-white" onerror="this.src='https://placehold.co/100x100/6366f1/ffffff?text=Z'">
+                    </div>
+                    <div class="flex flex-col max-w-[85%] sm:max-w-[78%] min-w-0">
+                        <div class="bubble-ai bg-white border border-slate-100 px-4 py-3.5 text-sm text-slate-700 markdown-body break-words">
+                            ${parsedHtml}
+                        </div>
+                        <div class="flex items-center justify-between mt-1.5 px-1">
+                            <div class="flex items-center gap-3 text-slate-400">
+                                <button class="copy-btn hover:text-indigo-600 transition-colors" title="Salin teks">
+                                    <i class="fa-regular fa-copy text-xs"></i>
+                                </button>
+                                <button class="hover:text-emerald-600 transition-colors" title="Suka">
+                                    <i class="fa-regular fa-thumbs-up text-xs"></i>
+                                </button>
+                                <button class="hover:text-rose-600 transition-colors" title="Kurang tepat">
+                                    <i class="fa-regular fa-thumbs-down text-xs"></i>
+                                </button>
+                            </div>
+                            <span class="text-[11px] text-slate-400">${timeStr}</span>
+                        </div>
+                    </div>
+                `;
+                wrapper.querySelector('.copy-btn').addEventListener('click', () => {
+                    copyToClipboard(text);
+                    showToast("Teks disalin ke clipboard!", "success");
+                });
+            }
+            els.chatMessages.appendChild(wrapper);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const indicator = document.createElement('div');
+            indicator.id = 'typing-indicator';
+            indicator.className = 'flex items-start gap-2.5 sm:gap-3';
+            indicator.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-400 p-[2px] shadow-sm flex-shrink-0">
+                    <img src="${appSettings.logoUrl}" alt="AI" class="ai-avatar-img w-full h-full object-cover rounded-full bg-white">
+                </div>
+                <div class="bubble-ai bg-white border border-slate-100 px-4 py-3.5 flex items-center gap-1.5">
+                    <span class="w-2 h-2 bg-indigo-500 rounded-full typing-dot"></span>
+                    <span class="w-2 h-2 bg-indigo-500 rounded-full typing-dot"></span>
+                    <span class="w-2 h-2 bg-indigo-500 rounded-full typing-dot"></span>
+                </div>
+            `;
+            els.chatMessages.appendChild(indicator);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        function scrollToBottom() {
+            els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+        }
+
+        // ==========================================
+        // GEMINI API INTEGRATION
+        // ==========================================
+        async function callGeminiAPI(chatMessages) {
+            const apiKey = appSettings.apiKey ? appSettings.apiKey.trim() : "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            // Format conversation history for Gemini
+            const contents = chatMessages.slice(-12).map(m => ({
+                role: m.role === 'user' ? 'user' : 'model',
+                parts: [{ text: m.text }]
+            }));
+
+            const payload = {
+                contents,
+                systemInstruction: {
+                    parts: [{ text: "Kamu adalah Zullz Asistance, asisten AI yang ramah, cerdas, dan membantu. Jawab dalam Bahasa Indonesia yang rapi, terstruktur, dan gunakan format markdown (seperti bullet points atau bold) agar mudah dibaca." }]
+                }
+            };
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `HTTP Error ${response.status}`);
+                    }
+                    const data = await response.json();
+                    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (reply) return reply;
+                    throw new Error("Respon AI kosong.");
+                } catch (err) {
+                    if (attempt === 2) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Handle Message Submit
+        els.chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = els.messageInput.value.trim();
+            if (!text) return;
+
+            els.messageInput.value = '';
+            els.btnSend.disabled = true;
+
+            let chat = userConversations.find(c => c.id === activeChatId);
+            if (!chat) {
+                chat = createNewChat(false);
+            }
+
+            const nowTime = formatTime();
+            const userMsg = { role: 'user', text, time: nowTime };
+            chat.messages.push(userMsg);
+            chat.updatedAt = Date.now();
+
+            // Update title from first user message
+            if (chat.title === 'Obrolan Baru') {
+                chat.title = text.length > 28 ? text.substring(0, 28) + '...' : text;
+            }
+
+            appendMessageElement('user', text, nowTime);
+            await saveConversation(chat);
+            showTypingIndicator();
+
+            try {
+                const aiReply = await callGeminiAPI(chat.messages);
+                removeTypingIndicator();
+                const replyTime = formatTime();
+                chat.messages.push({ role: 'ai', text: aiReply, time: replyTime });
+                chat.updatedAt = Date.now();
+                appendMessageElement('ai', aiReply, replyTime);
+                await saveConversation(chat);
+            } catch (err) {
+                removeTypingIndicator();
+                const errText = `Maaf, terjadi kendala saat menghubungi Gemini API: **${err.message}**.\n\nPastikan **GEMINI_API_KEY** pada bagian \`APP_CONFIG\` di dalam kode sudah diisi dengan benar.`;
+                appendMessageElement('ai', errText, formatTime());
+            } finally {
+                els.btnSend.disabled = false;
+                els.messageInput.focus();
+            }
+        });
+
+        // Quick Prompt Chips
+        document.querySelectorAll('.quick-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                els.messageInput.value = btn.dataset.prompt;
+                els.chatForm.dispatchEvent(new Event('submit'));
+            });
+        });
+
+        // ==========================================
+        // SIDEBAR & MENU TITIK TIGA CONTROLS
+        // ==========================================
+        function openSidebarMobile() {
+            els.sidebar.classList.remove('-translate-x-full');
+            els.sidebarBackdrop.classList.remove('hidden');
+        }
+        function closeSidebarMobile() {
+            els.sidebar.classList.add('-translate-x-full');
+            els.sidebarBackdrop.classList.add('hidden');
+        }
+
+        document.getElementById('btn-open-sidebar').addEventListener('click', openSidebarMobile);
+        document.getElementById('btn-menu-history').addEventListener('click', openSidebarMobile);
+        document.getElementById('btn-close-sidebar').addEventListener('click', closeSidebarMobile);
+        els.sidebarBackdrop.addEventListener('click', closeSidebarMobile);
+        document.getElementById('btn-new-chat').addEventListener('click', () => createNewChat(true));
+        document.getElementById('btn-plus-action').addEventListener('click', () => createNewChat(true));
+
+        // Initialize on Load
+        window.addEventListener('load', () => {
+            initDatabase();
+        });
+    </script>
+</body>
+</html>
